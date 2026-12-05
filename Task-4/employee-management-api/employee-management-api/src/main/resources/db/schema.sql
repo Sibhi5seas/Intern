@@ -14,3 +14,11 @@ CREATE TABLE IF NOT EXISTS employees (
     department_id BIGINT NOT NULL,
     CONSTRAINT fk_employee_department FOREIGN KEY (department_id) REFERENCES departments(id)
 );
+
+CREATE TABLE IF NOT EXISTS users (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    username VARCHAR(50) NOT NULL UNIQUE,
+    email VARCHAR(120) NOT NULL UNIQUE,
+    password VARCHAR(100) NOT NULL,
+    role VARCHAR(20) NOT NULL
+);
