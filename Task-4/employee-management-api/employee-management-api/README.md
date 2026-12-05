@@ -1,166 +1,201 @@
-# Employee Management REST API
+# Employee Management REST API — Task 05: JWT Authentication
 
-This project is a simple Employee Management REST API built using Java and Spring Boot. It allows users to manage employee details and departments through different API endpoints.
+A Java 21 and Spring Boot REST API backed by MySQL. This project extends the existing employee and department management API with user registration, BCrypt password hashing, JWT authentication, and ADMIN/USER authorization.
 
-I built this project to practise working with Spring Boot, connecting an application to a MySQL database, and understanding how REST APIs work in a layered architecture.
+## Features
 
-## What can this project do?
+### Employee management (existing)
+- Create, view, update and delete employees.
+- List, search, filter, sort and paginate employee records.
+- Retrieve departments.
+- DTO validation, duplicate email checks and centralized exception handling.
 
-The API supports the following operations:
+### Authentication and security (Task 05)
+- Public user registration and login endpoints.
+- BCrypt password hashing; raw passwords are never stored.
+- Signed JWT bearer tokens with configurable expiry.
+- Stateless Spring Security filter chain.
+- New registrations always receive the USER role.
+- ADMIN can create, update, delete and view employees.
+- USER can view employees but cannot create, update or delete them.
+- Invalid, expired or malformed bearer tokens are rejected.
+- Optional first ADMIN account bootstrap through environment variables.
 
-- Add a new employee.
-- View all employees.
-- Get employee details using their ID.
-- Update employee information.
-- Delete an employee.
-- View the list of departments.
-- Search employees by name.
-- Filter employees based on their department.
-- Sort and paginate employee records.
-
-It also includes input validation, duplicate email checking and exception handling for invalid requests.
-
-## Technologies Used
+## Technology stack
 
 - Java 21
-- Spring Boot
-- Spring Web
-- Spring Data JPA
+- Spring Boot 3.5.16
+- Spring Security
+- Spring Data JPA / Hibernate
 - MySQL
+- JJWT 0.12.6
 - Maven
 - Postman
 
-## How the project is organised
-
-I followed a layered structure to keep the code organised and make each part easier to understand and maintain.
+## Project structure
 
 ```text
-Controller
-    |
-    v
-Service
-    |
-    v
-Repository
-    |
-    v
-MySQL Database
+src/main/java/com/example/employeemanagement/
+├── config/          # Initial ADMIN account setup
+├── controller/      # Auth, Employee and Department REST controllers
+├── dto/              # Request and response objects
+├── entity/           # Employee, Department, AppUser and Role
+├── exception/        # API exception handling
+├── repository/       # Spring Data JPA repositories
+├── security/         # JWT filter, JWT service, Spring Security config
+└── service/          # Authentication and business logic
 ```
 
-- **Controller:** Receives API requests and sends responses.
-- **Service:** Handles the main application logic.
-- **Repository:** Handles database operations.
-- **Entity:** Represents the database tables.
-- **DTO:** Used to transfer data between the client and application.
-- **Exception:** Handles errors that occur while processing requests.
+## API endpoints
 
-## API Endpoints
+### Authentication
 
-| Method | Endpoint | Purpose |
+| Method | Endpoint | Access | Purpose |
+|---|---|---|---|
+| POST | `/api/auth/register` | Public | Register a USER account |
+| POST | `/api/auth/login` | Public | Verify credentials and receive a JWT |
+
+Registration request:
+```json
+{
+  "username": "sampleuser",
+  "email": "sample@example.com",
+  "password": "SamplePass123!"
+}
+```
+
+Login request:
+```json
+{
+  "username": "sampleuser",
+  "password": "SamplePass123!"
+}
+```
+
+A successful login returns a response similar to:
+```json
+{
+  "token": "<signed-jwt>",
+  "tokenType": "Bearer",
+  "expiresIn": 86400000,
+  "username": "sampleuser",
+  "role": "USER"
+}
+```
+
+Use the token in the Authorization header for protected requests:
+```text
+Authorization: Bearer <token>
+```
+
+### Employee and department APIs
+
+| Method | Endpoint | Access |
 |---|---|---|
-| POST | `/api/employees` | Add an employee |
-| GET | `/api/employees` | Get all employees |
-| GET | `/api/employees/{id}` | Get an employee by ID |
-| PUT | `/api/employees/{id}` | Update employee details |
-| DELETE | `/api/employees/{id}` | Delete an employee |
-| GET | `/api/departments` | Get all departments |
+| POST | `/api/employees` | ADMIN |
+| GET | `/api/employees` | ADMIN, USER |
+| GET | `/api/employees/{id}` | ADMIN, USER |
+| PUT | `/api/employees/{id}` | ADMIN |
+| DELETE | `/api/employees/{id}` | ADMIN |
+| GET | `/api/departments` | Authenticated |
 
-### Search, Filter and Pagination
+Employee listing supports query parameters such as `name`, `departmentId`, `page`, `size`, `sortBy` and `direction`.
 
-The employee listing API also supports additional query parameters.
-
-Examples:
-
-```text
-/api/employees?name=Priya
-/api/employees?departmentId=1
-/api/employees?page=0&size=10
-/api/employees?sortBy=salary&direction=desc
-```
-
-These can also be combined when needed.
-
-## Setting up the project
+## Setup
 
 ### 1. Requirements
 
-Make sure you have the following installed:
+Install Java 21, Maven and MySQL. Postman is recommended for API testing.
 
-- Java 21
-- MySQL
-- Maven
-- Postman (for testing the APIs)
+### 2. Create the database
 
-### 2. Database setup
+Run the SQL file:
+`src/main/resources/db/schema.sql`
 
-Create the database in MySQL:
+It creates the `employee_management` database and the `departments`, `employees` and `users` tables. Run `src/main/resources/db/sample-data.sql` to insert the sample departments.
 
-```sql
-CREATE DATABASE employee_management;
+Hibernate is configured with `spring.jpa.hibernate.ddl-auto=update`, so it can also update the schema when the application starts.
+
+### 3. Configure environment variables
+
+The application reads configuration from environment variables. Copy the values from `.env.example` into your IDE Run Configuration or terminal environment. Spring Boot does not automatically load a plain `.env` file.
+
+Required:
+- `DB_URL`
+- `DB_USERNAME`
+- `DB_PASSWORD`
+- `JWT_SECRET`
+
+Generate a new Base64-encoded 32-byte JWT secret in PowerShell:
+```powershell
+[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 ```
 
-The SQL script inside the `database` folder contains the department table setup and sample department records.
+Set it as `JWT_SECRET`. Do not commit the actual secret.
 
-### 3. Configure database credentials
+Optional first ADMIN account:
+- `ADMIN_USERNAME`
+- `ADMIN_EMAIL`
+- `ADMIN_PASSWORD`
 
-Update the database username in `application.properties` if required.
-
-Set your MySQL password as an environment variable:
-
-```text
-DB_PASSWORD=your_mysql_password
-```
-
-The project reads this variable when connecting to MySQL. Make sure you configure it before starting the application.
+Set all three values to create an initial ADMIN account on application startup. The password must contain at least 12 characters and is encoded with BCrypt before being saved. If these variables are not set, no ADMIN is created automatically. Public registration cannot assign the ADMIN role.
 
 ### 4. Run the application
 
-Open the project folder in the terminal and run:
-
+From the project directory:
 ```bash
-mvn spring-boot:run
+mvn clean spring-boot:run
 ```
 
-Once the application starts successfully, it will be available at:
+The API runs at `http://localhost:8080`.
 
-```text
-http://localhost:8080
+## Authentication flow
+
+1. The client sends username, email and password to `POST /api/auth/register`.
+2. The server validates the request and encodes the password using BCrypt before saving the user with the USER role.
+3. The client sends username and password to `POST /api/auth/login`.
+4. Spring Security's AuthenticationManager checks the supplied password against the stored BCrypt hash.
+5. After successful authentication, the server signs a JWT containing the username and expiry time and returns it to the client.
+6. The client sends the JWT in the `Authorization: Bearer` header on later requests.
+7. The JWT filter verifies the signature and expiry, loads the user, and places the authenticated user and authorities in the SecurityContext.
+8. Spring Security checks the user's role against the requested endpoint.
+9. Requests without a token or with an invalid/expired token receive HTTP 401. An authenticated USER attempting an ADMIN-only operation receives HTTP 403.
+
+The application is stateless: it does not create an HTTP login session. The client must send the bearer token on each protected request.
+
+## Postman testing
+
+Import `postman/Task-05-Auth-JWT.postman_collection.json`.
+
+Set these collection variables before running the collection:
+- `baseUrl`: `http://localhost:8080`
+- `adminUsername`: the configured initial ADMIN username
+- `adminPassword`: the configured initial ADMIN password
+
+The collection includes registration, USER login, ADMIN login, missing token, invalid token, valid USER read, USER write denial, and ADMIN write requests. Run the registration request before the USER login request. The login requests save returned tokens into collection variables.
+
+Capture your own screenshots after running the requests locally. Recommended evidence:
+1. Successful registration and login response.
+2. GET employees without a token (401).
+3. GET employees with an invalid token (401).
+4. GET employees with a valid USER token (200).
+5. POST employees with a USER token (403).
+6. POST or PUT employees with an ADMIN token (201/200).
+7. MySQL users table showing a BCrypt hash, not the original password.
+
+## Security notes
+
+- Never commit real database passwords, JWT secrets or ADMIN passwords.
+- Replace any credentials that may have been committed previously; deleting them from the latest file does not erase Git history.
+- Use HTTPS in deployed environments.
+- JWTs are bearer credentials. Keep them private and configure a suitable expiry.
+- This sample uses an HMAC signing key stored in environment configuration. Use a unique, randomly generated secret per environment.
+
+## Build and verification
+
+Run:
+```bash
+mvn clean test
 ```
 
-## Testing with Postman
-
-I have included the exported Postman collection with the project.
-
-Import the collection into Postman to test the different endpoints, including:
-
-- Employee creation and updating
-- Retrieving and deleting employees
-- Department retrieval
-- Search, filtering and pagination
-- Validation and error responses
-
-## Error Handling
-
-The project uses `@RestControllerAdvice` for handling exceptions in one place.
-
-Some of the responses handled include:
-
-| Status Code | Situation |
-|---|---|
-| 400 | Invalid input or validation failure |
-| 404 | Employee not found |
-| 409 | Duplicate email or database conflict |
-
-## What I learned
-
-While working on this project, I got practical experience with:
-
-- Building REST APIs using Spring Boot.
-- Connecting Java applications with MySQL.
-- Using Spring Data JPA for database operations.
-- Organising code into controller, service and repository layers.
-- Working with DTOs and input validation.
-- Testing APIs using Postman.
-- Handling errors and returning appropriate HTTP status codes.
-
----
+Then start the app and execute the Postman collection against your local MySQL database. The GitHub source changes alone do not prove the app has run successfully; record the actual Maven and Postman results after local verification.
