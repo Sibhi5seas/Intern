@@ -1,0 +1,2 @@
+Task 05 standalone project: Spring Boot Employee Management API with JWT authentication, BCrypt and ADMIN/USER authorization.
+This includes the employee/department base API because Task 05 extends that API; unrelated assignment folders and Task 04 screenshots are excluded.
